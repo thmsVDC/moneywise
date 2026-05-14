@@ -56,7 +56,7 @@ O **MoneyWise** é uma aplicação web de controle financeiro pessoal, criada pa
 ## ⚙️ Tech Stack
 
 * **Back-end:** Python 3.x, Flask 3.x
-* **Banco:** PostgreSQL (+ psycopg2, SQLAlchemy)
+* **Banco:** PostgreSQL, Flask-SQLAlchemy e Flask-Migrate
 * **Autenticação:** Flask-JWT-Extended
 * **Front-end:** Jinja2, HTML5, CSS3, JavaScript
 * **Gráficos:** Plotly.py
@@ -74,9 +74,11 @@ O **MoneyWise** é uma aplicação web de controle financeiro pessoal, criada pa
 
    ```ini
    FLASK_APP=app
-   FLASK_ENV=development
+   FLASK_CONFIG=development
    DATABASE_URL=postgresql://user:password@localhost:5432/moneywise
+   SECRET_KEY=uma_chave_secreta
    JWT_SECRET_KEY=uma_chave_secreta
+   SECURITY_PASSWORD_SALT=um_salt_seguro
    ```
 3. Instale dependências:
 
@@ -100,7 +102,14 @@ Ou, usando Docker:
 docker-compose up --build
 ```
 
-Acesse em `http://localhost:5000`.
+Para recriar o banco do zero durante a refatoração:
+
+```bash
+docker-compose down -v
+docker-compose up --build
+```
+
+Acesse em `http://localhost:3000`.
 
 
 ## 🤝 Contribuição 

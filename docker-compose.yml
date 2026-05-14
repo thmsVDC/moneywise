@@ -8,7 +8,11 @@ services:
         ports:
             - "3000:3000"
         environment:
-            DATABASE_URL: postgres://postgres:meritopg@db_container:5432/moneywise
+            DATABASE_URL: postgresql://postgres:meritopg@db_container:5432/moneywise
+            FLASK_CONFIG: development
+            SECRET_KEY: dev-secret-key-change-me
+            JWT_SECRET_KEY: dev-jwt-secret-change-me
+            SECURITY_PASSWORD_SALT: dev-password-salt-change-me
         depends_on:
             - db_container
         networks:

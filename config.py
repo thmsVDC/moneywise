@@ -1,95 +1,84 @@
-from socket import socket
-import psycopg2
-from flask_sqlalchemy import SQLAlchemy
-from flask_jwt_extended import JWTManager
-from flask_migrate import Migrate
-from flask_login import LoginManager
 import os
-from flask_mail import Mail
 from datetime import timedelta
 
-DB_HOST = "db_container"
-DB_NAME = "moneywise"
-DB_USER = "postgres"
-DB_PASS = "meritopg"
-DB_PORT = "5432"
 
-db = SQLAlchemy()
-login_manager = LoginManager()
-jwt = JWTManager()
-migrate = Migrate()
-mail = Mail()
+def _as_bool(value: str | None, default: bool = False) -> bool:
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _database_uri() -> str:
+    uri = os.environ.get("DATABASE_URL")
+    if uri:
+        return uri.replace("postgres://", "postgresql://", 1)
+
+    host = os.environ.get("DB_HOST", "localhost")
+    port = os.environ.get("DB_PORT", "5433")
+    name = os.environ.get("DB_NAME", "moneywise")
+    user = os.environ.get("DB_USER", "postgres")
+    password = os.environ.get("DB_PASSWORD", "meritopg")
+    return f"postgresql://{user}:{password}@{host}:{port}/{name}"
 
 
 class Config:
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
+    SECURITY_PASSWORD_SALT = os.environ.get(
+        "SECURITY_PASSWORD_SALT",
+        "dev-password-salt-change-me",
+    )
+
+    SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_DATABASE_URI = (
-        f'postgresql://postgres:{DB_PASS}@{DB_HOST}/{DB_NAME}'
-    )
-    SECRET_KEY = (
-        "k\x8d-\xbd\xb9\x05\xeax\x92\xd9{H\xf0\x9c\xf9\xde\x91\xc6\xe6"
-        "\xa8\x14\xf9\x89t"
-    )
 
-    MAIL_SERVER = 'smtp.gmail.com'
-    MAIL_PORT = 587
-    MAIL_USE_TLS = True
-    MAIL_USE_SSL = False
-    MAIL_USERNAME = 'suportemw011@gmail.com'
-    MAIL_PASSWORD = 'krofvxeymfmvsjwx'
-    MAIL_DEFAULT_SENDER = 'suportemw011@gmail.com'
-    SECURITY_PASSWORD_SALT = "7f2e1c9d3b4a6f8e"
-
-    JWT_SECRET_KEY = (
-        "k\x8d-\xbd\xb9\x04\xfax\x92\xd9{H\xf0\x9c\xf9\xde\x91\xc6\xe6"
-        "\xa8\x14\xf9\x89t"
+    MAIL_SERVER = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
+    MAIL_PORT = int(os.environ.get("MAIL_PORT", "587"))
+    MAIL_USE_TLS = _as_bool(os.environ.get("MAIL_USE_TLS"), True)
+    MAIL_USE_SSL = _as_bool(os.environ.get("MAIL_USE_SSL"), False)
+    MAIL_USERNAME = os.environ.get("MAIL_USERNAME")
+    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD")
+    MAIL_DEFAULT_SENDER = os.environ.get(
+        "MAIL_DEFAULT_SENDER",
+        MAIL_USERNAME or "no-reply@moneywise.local",
     )
 
+    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", SECRET_KEY)
     JWT_TOKEN_LOCATION = ["headers", "cookies"]
-    JWT_COOKIE_SECURE = False
-    JWT_COOKIE_CSRF_PROTECT = False
+    JWT_COOKIE_SECURE = _as_bool(os.environ.get("JWT_COOKIE_SECURE"), False)
+    JWT_COOKIE_SAMESITE = os.environ.get("JWT_COOKIE_SAMESITE", "Lax")
+    JWT_COOKIE_CSRF_PROTECT = _as_bool(
+        os.environ.get("JWT_COOKIE_CSRF_PROTECT"),
+        False,
+    )
     JWT_COOKIE_NAME = "access_token_cookie"
-    JWT_ACCESS_COOKIE_PATH = '/'
-    JWT_REFRESH_COOKIE_PATH = '/auth/refresh'
-    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=30)
+    JWT_ACCESS_COOKIE_PATH = "/"
+    JWT_REFRESH_COOKIE_PATH = "/auth/refresh"
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(
+        minutes=int(os.environ.get("JWT_ACCESS_TOKEN_MINUTES", "30"))
+    )
 
-    @staticmethod
-    def get_db_connection():
-        conn = psycopg2.connect(
-            dbname=DB_NAME,
-            user=DB_USER,
-            password=DB_PASS,
-            host=DB_HOST,
-            port=DB_PORT
-        )
-        conn.autocommit = True
-        return conn
 
-    # If you are using playwright, please make sure to set debug=False
-    @staticmethod
-    def find_available_port():
-        with socket() as s:
-            s.bind(("", 0))
-            current_port = s.getsockname()[1]
+class DevelopmentConfig(Config):
+    DEBUG = True
 
-        os.environ["CURRENT_PORT"] = str(current_port)
 
-        env_path = ".env"
-        lines = []
-        found = False
+class TestingConfig(Config):
+    TESTING = True
+    WTF_CSRF_ENABLED = False
+    SQLALCHEMY_DATABASE_URI = os.environ.get(
+        "TEST_DATABASE_URL",
+        "sqlite:///:memory:",
+    )
 
-        if os.path.exists(env_path):
-            with open(env_path, "r") as f:
-                for line in f:
-                    if line.startswith("CURRENT_PORT="):
-                        lines.append(f"CURRENT_PORT={current_port}\n")
-                        found = True
-                    else:
-                        lines.append(line)
-        if not found:
-            lines.append(f"CURRENT_PORT={current_port}\n")
 
-        with open(env_path, "w") as f:
-            f.writelines(lines)
+class ProductionConfig(Config):
+    DEBUG = False
+    JWT_COOKIE_SECURE = True
 
-        return current_port
+
+config = {
+    "development": DevelopmentConfig,
+    "testing": TestingConfig,
+    "production": ProductionConfig,
+    "default": DevelopmentConfig,
+}
