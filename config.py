@@ -1,11 +1,35 @@
 import os
 from datetime import timedelta
 
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    pass
+else:
+    load_dotenv()
 
-def _as_bool(value: str | None, default: bool = False) -> bool:
-    if value is None:
-        return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+def _env(name: str, *, allow_blank: bool = False) -> str:
+    value = os.environ.get(name)
+    if value is None or (not allow_blank and value == ""):
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
+def _env_bool(name: str) -> bool:
+    return _env(name).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_int(name: str) -> int:
+    return int(_env(name))
+
+
+def _env_list(name: str) -> list[str]:
+    return [
+        item.strip()
+        for item in _env(name).split(",")
+        if item.strip()
+    ]
 
 
 def _database_uri() -> str:
@@ -13,67 +37,55 @@ def _database_uri() -> str:
     if uri:
         return uri.replace("postgres://", "postgresql://", 1)
 
-    host = os.environ.get("DB_HOST", "localhost")
-    port = os.environ.get("DB_PORT", "5433")
-    name = os.environ.get("DB_NAME", "moneywise")
-    user = os.environ.get("DB_USER", "postgres")
-    password = os.environ.get("DB_PASSWORD", "meritopg")
+    host = _env("DB_HOST")
+    port = _env("DB_PORT")
+    name = _env("DB_NAME")
+    user = _env("DB_USER")
+    password = _env("DB_PASSWORD")
     return f"postgresql://{user}:{password}@{host}:{port}/{name}"
 
 
 class Config:
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
-    SECURITY_PASSWORD_SALT = os.environ.get(
-        "SECURITY_PASSWORD_SALT",
-        "dev-password-salt-change-me",
-    )
+    SECRET_KEY = _env("SECRET_KEY")
+    SECURITY_PASSWORD_SALT = _env("SECURITY_PASSWORD_SALT")
 
     SQLALCHEMY_DATABASE_URI = _database_uri()
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_TRACK_MODIFICATIONS = _env_bool("SQLALCHEMY_TRACK_MODIFICATIONS")
 
-    MAIL_SERVER = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
-    MAIL_PORT = int(os.environ.get("MAIL_PORT", "587"))
-    MAIL_USE_TLS = _as_bool(os.environ.get("MAIL_USE_TLS"), True)
-    MAIL_USE_SSL = _as_bool(os.environ.get("MAIL_USE_SSL"), False)
-    MAIL_USERNAME = os.environ.get("MAIL_USERNAME")
-    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD")
-    MAIL_DEFAULT_SENDER = os.environ.get(
-        "MAIL_DEFAULT_SENDER",
-        MAIL_USERNAME or "no-reply@moneywise.local",
-    )
+    MAIL_SERVER = _env("MAIL_SERVER")
+    MAIL_PORT = _env_int("MAIL_PORT")
+    MAIL_USE_TLS = _env_bool("MAIL_USE_TLS")
+    MAIL_USE_SSL = _env_bool("MAIL_USE_SSL")
+    MAIL_USERNAME = _env("MAIL_USERNAME", allow_blank=True) or None
+    MAIL_PASSWORD = _env("MAIL_PASSWORD", allow_blank=True) or None
+    MAIL_DEFAULT_SENDER = _env("MAIL_DEFAULT_SENDER")
 
-    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", SECRET_KEY)
-    JWT_TOKEN_LOCATION = ["headers", "cookies"]
-    JWT_COOKIE_SECURE = _as_bool(os.environ.get("JWT_COOKIE_SECURE"), False)
-    JWT_COOKIE_SAMESITE = os.environ.get("JWT_COOKIE_SAMESITE", "Lax")
-    JWT_COOKIE_CSRF_PROTECT = _as_bool(
-        os.environ.get("JWT_COOKIE_CSRF_PROTECT"),
-        False,
-    )
-    JWT_COOKIE_NAME = "access_token_cookie"
-    JWT_ACCESS_COOKIE_PATH = "/"
-    JWT_REFRESH_COOKIE_PATH = "/auth/refresh"
+    JWT_SECRET_KEY = _env("JWT_SECRET_KEY")
+    JWT_TOKEN_LOCATION = _env_list("JWT_TOKEN_LOCATION")
+    JWT_COOKIE_SECURE = _env_bool("JWT_COOKIE_SECURE")
+    JWT_COOKIE_SAMESITE = _env("JWT_COOKIE_SAMESITE")
+    JWT_COOKIE_CSRF_PROTECT = _env_bool("JWT_COOKIE_CSRF_PROTECT")
+    JWT_COOKIE_NAME = _env("JWT_COOKIE_NAME")
+    JWT_ACCESS_COOKIE_PATH = _env("JWT_ACCESS_COOKIE_PATH")
+    JWT_REFRESH_COOKIE_PATH = _env("JWT_REFRESH_COOKIE_PATH")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(
-        minutes=int(os.environ.get("JWT_ACCESS_TOKEN_MINUTES", "30"))
+        minutes=_env_int("JWT_ACCESS_TOKEN_MINUTES")
     )
 
 
 class DevelopmentConfig(Config):
-    DEBUG = True
+    DEBUG = _env_bool("DEBUG")
 
 
 class TestingConfig(Config):
-    TESTING = True
-    WTF_CSRF_ENABLED = False
-    SQLALCHEMY_DATABASE_URI = os.environ.get(
-        "TEST_DATABASE_URL",
-        "sqlite:///:memory:",
-    )
+    TESTING = _env_bool("TESTING")
+    WTF_CSRF_ENABLED = _env_bool("WTF_CSRF_ENABLED")
+    SQLALCHEMY_DATABASE_URI = _env("TEST_DATABASE_URL")
 
 
 class ProductionConfig(Config):
-    DEBUG = False
-    JWT_COOKIE_SECURE = True
+    DEBUG = _env_bool("DEBUG")
+    JWT_COOKIE_SECURE = _env_bool("JWT_COOKIE_SECURE")
 
 
 config = {

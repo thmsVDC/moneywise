@@ -75,10 +75,29 @@ O **MoneyWise** é uma aplicação web de controle financeiro pessoal, criada pa
    ```ini
    FLASK_APP=app
    FLASK_CONFIG=development
-   DATABASE_URL=postgresql://user:password@localhost:5432/moneywise
+   DEBUG=true
+   TESTING=true
+   WTF_CSRF_ENABLED=false
+   DB_HOST=localhost
+   DB_PORT=5433
+   DOCKER_DB_HOST=db_container
+   DOCKER_DB_PORT=5432
+   DB_PUBLIC_PORT=5433
+   DB_NAME=moneywise
+   DB_USER=postgres
+   DB_PASSWORD=meritopg
+   SQLALCHEMY_TRACK_MODIFICATIONS=false
    SECRET_KEY=uma_chave_secreta
    JWT_SECRET_KEY=uma_chave_secreta
    SECURITY_PASSWORD_SALT=um_salt_seguro
+   JWT_TOKEN_LOCATION=headers,cookies
+   JWT_COOKIE_SECURE=false
+   JWT_COOKIE_SAMESITE=Lax
+   JWT_COOKIE_CSRF_PROTECT=false
+   JWT_COOKIE_NAME=access_token_cookie
+   JWT_ACCESS_COOKIE_PATH=/
+   JWT_REFRESH_COOKIE_PATH=/auth/refresh
+   JWT_ACCESS_TOKEN_MINUTES=30
    ```
 3. Instale dependências:
 
